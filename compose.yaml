@@ -1,0 +1,80 @@
+name: siteflow
+services:
+  app:
+    build: .
+    image: siteflow:local
+    restart: unless-stopped
+    init: true
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4173
+      DB_PATH: /data/siteflow.db
+      DEMO_MODE: "false"
+      COOKIE_SECURE: "true"
+      TRUST_PROXY: "1"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+      PHOTO_STORAGE: ${PHOTO_STORAGE:-supabase}
+      SUPABASE_URL: ${SUPABASE_URL:?Set your Supabase project URL}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?Set the server-only Supabase secret key}
+      SUPABASE_STORAGE_BUCKET: ${SUPABASE_STORAGE_BUCKET:-siteflow-photos}
+    volumes:
+      - app-data:/data
+    expose:
+      - "4173"
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?Set SITE_DOMAIN to your real domain}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+  backups:
+    image: siteflow:local
+    restart: unless-stopped
+    init: true
+    command: ["node", "scripts/backup-db.mjs", "--watch"]
+    environment:
+      DB_PATH: /data/siteflow.db
+      BACKUP_DIR: /backups
+      BACKUP_KEEP: 14
+      BACKUP_INTERVAL_HOURS: 24
+    volumes:
+      - app-data:/data
+      - db-backups:/backups
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  app-data:
+  db-backups:
+  caddy-data:
+  caddy-config:

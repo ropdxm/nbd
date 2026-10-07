@@ -1,0 +1,19 @@
+# Upload only the native client and its shared source to EAS.
+/*
+!/mobile
+!/shared
+mobile/node_modules/
+mobile/dist/
+mobile/.expo/
+mobile/android/
+mobile/ios/
+mobile/.credentials/
+**/.env
+**/.env.*
+**/*.log
+**/*.apk
+**/*.aab
+**/*.ipa
+**/*.keystore
+**/*.jks
+**/credentials.json
